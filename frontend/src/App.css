@@ -1,0 +1,89 @@
+.auth { max-width: 420px; padding-top: min(9vh, 80px) }
+.account { padding: clamp(20px, 5vw, 32px); width: 100%; max-width: 440px; margin: auto }
+.account h2 { font-size: 1.4rem; letter-spacing: -.02em }
+.account form { margin-top: 24px }
+.account small { color: var(--muted); display: block }
+.account > small { margin-top: 16px }
+.link, .logout { color: var(--accent); font-size: .9rem }
+.link { width: 100%; margin-top: 14px }
+.logout { margin: 0 12px 0 auto }
+button:disabled { opacity: .6; cursor: default }
+@media(max-width: 380px) {
+  main h1 { font-size: 1.4rem }
+}
+.app {
+  --page: #faf5ee;
+  --surface: #fffdfa;
+  --text: #352c39;
+  --muted: #746878;
+  --edge: #eae0da;
+  --purple: #d8c4fa;
+  --pink: #f8bfd1;
+  --start: #eee3fd;
+  --end: #ffe6e9;
+  --accent: #7954ac;
+  --rose: #ac4267;
+  background: var(--page);
+  color: var(--text);
+  min-height: 100dvh;
+  padding: clamp(20px,5vh,56px) 16px;
+}
+.dark {
+  color-scheme: dark;
+  --page: #1c181f;
+  --surface: #29242e;
+  --text: #fff5fb;
+  --muted: #ccbfcf;
+  --edge: #403643;
+  --purple: #ceb1fa;
+  --pink: #ffabc3;
+  --start: #423354;
+  --end: #4c303d;
+  --accent: #d5b6ff;
+  --rose: #ffabc3;
+}
+main { max-width: 680px; margin: auto; display: grid; gap: 16px; grid-template-columns: 100% }
+header { display: flex; align-items: center; justify-content: space-between }
+main > header { margin-bottom: 6px }
+.theme, section, dialog { background: var(--surface); border: 1px solid var(--edge); border-radius: 22px }
+.theme { width: 44px; height: 44px }
+section { padding: 13px 20px 18px }
+.week { display: grid; grid-template-columns: repeat(7,1fr); margin-top: 10px }
+.week button { flex-direction: column; gap: 5px; color: var(--muted); font-size: .85rem; font-weight: 500; min-width: 0 }
+.week strong { color: var(--text); font-size: 1rem; font-weight: 600; width: 38px; line-height: 38px; border-radius: 50% }
+.week [aria-pressed=true] strong { background: var(--purple); color: #38234e }
+.dots { display: flex; gap: 3px; height: 5px }
+i { width: 5px; border-radius: 50%; background: var(--accent) }
+.expense { background: var(--rose) }
+.balance { background: linear-gradient(115deg,var(--start),var(--end)); padding: 24px 30px; position: relative }
+.balance h2 { font-size: 1rem }
+.amount { font-size: clamp(2rem,6vw,2.85rem); font-weight: 650; letter-spacing: -.04em; overflow-wrap: anywhere }
+.pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px }
+.balance .pair { border-top: 1px solid #95739944; margin-top: 18px; padding-top: 16px }
+.balance span { display: flex; align-items: center; gap: 5px; font-size: .93rem }
+.balance svg { color: var(--accent); width: 19px }
+.balance .pair div + div svg { color: var(--rose) }
+.balance b { font-size: 1.38rem; overflow-wrap: anywhere }
+.balance small { position: absolute; top: 26px; right: 30px; color: var(--muted) }
+.actions button, form button { background: var(--purple); color: #372448; gap: 8px; min-height: 54px; border-radius: 17px }
+.actions button + button, form .Expense { background: var(--pink); color: #512435 }
+.history { padding: 20px 26px }
+select { background: var(--page); padding: 7px 10px; border-radius: 12px; font-size: .9rem }
+p, .entry { border-top: 1px solid var(--edge); margin-top: 14px; display: flex; align-items: center; gap: 10px; padding-top: 14px }
+p { justify-content: center; color: var(--muted); font-size: .94rem; padding: 30px 0 16px }
+.entry div { overflow-wrap: anywhere; flex: 1 }
+.entry small { display: block; color: var(--muted) }
+dialog { width: min(400px,94vw); color: var(--text); padding: 24px }
+dialog::backdrop { background: #21132c66 }
+form { display: grid; gap: 18px; margin-top: 16px }
+input { display: block; margin-top: 5px; width: 100%; padding: 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--page) }
+@media(max-width: 500px) {
+  main { gap: 12px }
+  section { padding: 10px 6px 14px }
+  .balance, .history { padding: 18px }
+  .balance small { top: 20px; right: 18px }
+  .pair { gap: 8px }
+  .actions button { gap: 3px; font-size: .9rem }
+  .balance b { font-size: 1.15rem }
+  .week strong { width: 34px; line-height: 34px }
+}
