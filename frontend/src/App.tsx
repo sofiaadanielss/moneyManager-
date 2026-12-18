@@ -34,6 +34,9 @@ export default function App() {
   const [logoutError, setLogoutError] = useState(false)
   useEffect(() => {
     const listener = supabase?.auth.onAuthStateChange((_, session) => {
+      if (session && window.location.pathname !== '/') {
+        window.history.replaceState(null, '', '/')
+      }
       setOwner(session?.user.id ?? null)
       setLogoutError(false)
     })

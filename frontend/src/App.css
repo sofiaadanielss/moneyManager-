@@ -1,3 +1,7 @@
+.password-field { position: relative }
+.password-field input { padding-right: 48px }
+.password-field button { position: absolute; inset: 0 0 0 auto; width: 44px; min-height: 0; background: transparent; color: var(--muted) }
+.account h2 + div[role=status] { margin-top: 16px }
 .auth { max-width: 420px; padding-top: min(9vh, 80px) }
 .account { padding: clamp(20px, 5vw, 32px); width: 100%; max-width: 440px; margin: auto }
 .account h2 { font-size: 1.4rem; letter-spacing: -.02em }
