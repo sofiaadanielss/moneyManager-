@@ -69,6 +69,9 @@ i { width: 5px; border-radius: 50%; background: var(--accent) }
 .balance .pair div + div svg { color: var(--rose) }
 .balance b { font-size: 1.38rem; overflow-wrap: anywhere }
 .balance small { position: absolute; top: 26px; right: 30px; color: var(--muted) }
+.edit-balance { color: var(--accent); font-size: .9rem; text-decoration: underline; text-underline-offset: 3px }
+form select { display: block; width: 100%; margin-top: 5px; padding: 12px; border: 1px solid var(--edge); font-size: 1rem }
+form label { min-width: 0 }
 .actions button, form button { background: var(--purple); color: #372448; gap: 8px; min-height: 54px; border-radius: 17px }
 .actions button + button, form .Expense { background: var(--pink); color: #512435 }
 .history { padding: 20px 26px }
@@ -85,7 +88,7 @@ input { display: block; margin-top: 5px; width: 100%; padding: 12px; border: 1px
   main { gap: 12px }
   section { padding: 10px 6px 14px }
   .balance, .history { padding: 18px }
-  .balance small { top: 20px; right: 18px }
+  .balance small { position: static; display: block; margin-top: 8px }
   .pair { gap: 8px }
   .actions button { gap: 3px; font-size: .9rem }
   .balance b { font-size: 1.15rem }

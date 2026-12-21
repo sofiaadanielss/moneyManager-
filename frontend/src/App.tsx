@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Auth } from './Auth'
+import { currencies, moneyFormatter } from './currency'
+import { correction, displayEntries } from './opening'
 import { supabase, loadEntries, saveEntry, type Entry } from './ledger'
 import './App.css'
 
 type Kind = 'Income' | 'Expense'
 
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-const money = (cents: number) => currency.format(cents / 100)
+
+function CurrencyPicker({initial}: {initial: string}) {
+  return <label>Currency
+    <select name="currency" required defaultValue={initial}>
+      <option value="" disabled>Choose a currency</option>
+      {currencies.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
+    </select>
+  </label>
+}
 const key = (date: Date) => date.toLocaleDateString('sv-SE')
 const shift = (date: Date, days: number) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
@@ -32,12 +41,15 @@ export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem('mm.theme') === 'dark')
   const [owner, setOwner] = useState<string | null | undefined>(supabase ? undefined : null)
   const [logoutError, setLogoutError] = useState(false)
+  const [currency, setCurrency] = useState('')
   useEffect(() => {
     const listener = supabase?.auth.onAuthStateChange((_, session) => {
       if (session && window.location.pathname !== '/') {
         window.history.replaceState(null, '', '/')
       }
       setOwner(session?.user.id ?? null)
+      const code = session?.user.user_metadata.currency
+      setCurrency(currencies.some(c => c.code === code) ? code : '')
       setLogoutError(false)
     })
     return () => listener?.data.subscription.unsubscribe()
@@ -60,12 +72,12 @@ export default function App() {
         </button>
       </header>
       {logoutError && <small role="alert">Could not log out. Try again.</small>}
-      {owner === undefined ? <small>Loading…</small> : owner ? <Dashboard key={owner} owner={owner} /> : <Auth />}
+      {owner === undefined ? <small>Loading…</small> : owner ? <Dashboard key={owner} owner={owner} currency={currency} /> : <Auth />}
     </main>
   </div>
 }
 
-function Dashboard({owner}: {owner: string}) {
+function Dashboard({owner, currency}: {owner: string; currency: string}) {
   const [day, setDay] = useState(() => new Date())
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -74,6 +86,7 @@ function Dashboard({owner}: {owner: string}) {
   const [kind, setKind] = useState<Kind>('Income')
   const [all, setAll] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
+  const settings = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     let active = true
     loadEntries(owner).then(rows => {
@@ -84,23 +97,43 @@ function Dashboard({owner}: {owner: string}) {
     return () => { active = false }
   }, [owner])
 
-  async function save(event: FormEvent<HTMLFormElement>, opening: boolean) {
+  const ledger = displayEntries(entries ?? [])
+  const openingRow = ledger.find(e => e.opening)
+  const starting = openingRow?.cents ?? 0
+  const code = currency || 'USD'
+  const money = moneyFormatter(code)
+
+  async function save(event: FormEvent<HTMLFormElement>, balance: boolean) {
     event.preventDefault()
     if (saving) return
     const fields = new FormData(event.currentTarget)
     const amount = Math.round(Number(fields.get('amount')) * 100)
-    const date = opening ? key(new Date()) : String(fields.get('date'))
+    const opening = balance && !openingRow
+    const date = balance ? openingRow?.date ?? key(new Date()) : String(fields.get('date'))
+    const description = String(fields.get('name') ?? '').trim() || kind
+    if (!balance && description === correction) {
+      setError('This description is reserved for opening balance changes.')
+      return
+    }
     const entry = {
       id: crypto.randomUUID(), date, opening,
-      name: opening ? 'Opening savings' : String(fields.get('name')).trim() || kind,
-      cents: opening || kind === 'Income' ? amount : -amount,
+      name: balance ? opening ? 'Opening savings' : correction : description,
+      cents: balance ? amount - starting : kind === 'Income' ? amount : -amount,
     }
     setSaving(true)
     setError('')
     try {
-      await saveEntry(owner, entry)
-      setEntries(rows => [entry, ...(rows ?? [])])
-      select(new Date(date + 'T12:00:00'))
+      if (balance && fields.get('currency') !== currency) {
+        if (!supabase) throw new Error('Missing configuration')
+        const result = await supabase.auth.updateUser({data:{currency:fields.get('currency')}})
+        if (result.error) throw result.error
+      }
+      if (opening || entry.cents !== 0) {
+        await saveEntry(owner, entry)
+        setEntries(rows => [entry, ...(rows ?? [])])
+      }
+      if (!balance) select(new Date(date + 'T12:00:00'))
+      settings.current?.close()
       dialog.current?.close()
     } catch {
       setError('Could not confirm the save. Refresh to check your balance before retrying.')
@@ -112,10 +145,11 @@ function Dashboard({owner}: {owner: string}) {
   if (failed) return <section role="alert">Could not load your balance. Check your connection and database setup.
     <button onClick={() => location.reload()}>Retry</button></section>
   if (!entries) return <small>Loading balance…</small>
-  if (!entries.some(e => e.opening)) return <section className="account">
+  if (!openingRow) return <section className="account">
     <h2>How much have you saved so far?</h2>
     <form onSubmit={event => save(event, true)}>
-      <label>Opening balance (USD)<input name="amount" type="number" required min="0"
+      <CurrencyPicker initial={currency} />
+      <label>Opening balance<input name="amount" type="number" required min="0"
         max="999999999.99" step="0.01" placeholder="0.00" /></label>
       <small>Enter 0 to start fresh. Savings are separate from monthly income.</small>
       {error && <small role="alert">{error}</small>}
@@ -124,12 +158,12 @@ function Dashboard({owner}: {owner: string}) {
   </section>
   const selected = key(day)
   const week = Array.from({ length: 7 }, (_, i) => shift(day, i - day.getDay()))
-  const monthly = entries.filter(e => !e.opening && e.date.startsWith(selected.slice(0, 7)))
+  const monthly = ledger.filter(e => !e.opening && e.date.startsWith(selected.slice(0, 7)))
   const sum = (items: Entry[]) => items.reduce((total, e) => total + e.cents, 0)
   const income = sum(monthly.filter(e => e.cents > 0))
   const expenses = income - sum(monthly)
-  const visible = all ? [...entries].sort((a,b) => b.date.localeCompare(a.date))
-    : entries.filter(e => e.date === selected)
+  const visible = all ? [...ledger].sort((a,b) => b.date.localeCompare(a.date))
+    : ledger.filter(e => e.date === selected)
 
   function select(date: Date) {
     setDay(date)
@@ -147,7 +181,7 @@ function Dashboard({owner}: {owner: string}) {
         <div className="week">
           {week.map(date => {
             const value = key(date)
-            const items = entries.filter(e => e.date === value)
+            const items = ledger.filter(e => e.date === value)
             return <button key={value} aria-pressed={value === selected} aria-label={date.toDateString()}
               onClick={() => select(date)}>
               {date.toLocaleString('en-US', { weekday: 'short' })}
@@ -162,8 +196,13 @@ function Dashboard({owner}: {owner: string}) {
       </section>
 
       <section className="balance">
-        <h2>Total balance</h2>
-        <div className="amount">{money(sum(entries))}</div>
+        <h2>Total balance · {code}</h2>
+        <div className="amount">{money(sum(ledger))}</div>
+        <button className="edit-balance" onClick={() => {
+          setError('')
+          settings.current?.querySelector('form')?.reset()
+          settings.current?.showModal()
+        }}>Edit opening balance &amp; currency</button>
         <div className="pair">
           <div><span><Icon name="in" /> Income</span><b>{money(income)}</b></div>
           <div><span><Icon name="out" /> Expenses</span><b>{money(expenses)}</b></div>
@@ -196,12 +235,25 @@ function Dashboard({owner}: {owner: string}) {
         </div>)}
       </section>
 
+      <dialog ref={settings} aria-labelledby="balance-title" onCancel={e => saving && e.preventDefault()}>
+        <header><h2 id="balance-title">Opening balance</h2>
+          <button disabled={saving} aria-label="Close" onClick={() => settings.current?.close()}><Icon name="close" /></button>
+        </header>
+        <form key={code + starting} onSubmit={event => save(event,true)}>
+          <CurrencyPicker initial={code} />
+          <small>Currency applies to all entries. Amounts are not converted.</small>
+          <label>Opening amount<input name="amount" type="number" required min="0" step="0.01"
+            max="999999999.99" defaultValue={(starting / 100).toFixed(2)} /></label>
+          {error && <small role="alert">{error}</small>}
+          <button disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+        </form>
+      </dialog>
       <dialog ref={dialog} aria-labelledby="title" onCancel={e => saving && e.preventDefault()} onClose={e => e.currentTarget.querySelector('form')?.reset()}>
         <header><h2 id="title">Add {kind.toLowerCase()}</h2>
           <button disabled={saving} aria-label="Close" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
         </header>
         <form onSubmit={event => save(event, false)}>
-          <label>Amount (USD)<input name="amount" required type="number" min="0.01" max="999999999.99" step="0.01" placeholder="0.00" /></label>
+          <label>Amount ({code})<input name="amount" required type="number" min="0.01" max="999999999.99" step="0.01" placeholder="0.00" /></label>
           <label>Description<input name="name" maxLength={80} placeholder="Optional" /></label>
           <label>Date<input key={selected} name="date" type="date" required defaultValue={selected} /></label>
           {error && <small role="alert">{error}</small>}
